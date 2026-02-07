@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ガチャポンキャラクター</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        .container {
+            max-width: 600px;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 32px;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .collection-badge {
+            display: inline-block;
+            background: #f0f0f0;
+            padding: 8px 20px;
+            border-radius: 20px;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .gacha-machine {
+            position: relative;
+            width: 100%;
+            max-width: 400px;
+            margin: 0 auto 30px;
+        }
+
+        .gacha-machine img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .spin-button {
+            display: block;
+            width: 200px;
+            margin: 0 auto;
+            padding: 15px 30px;
+            font-size: 20px;
+            font-weight: bold;
+            color: white;
+            background: linear-gradient(135deg, #FF6B9D 0%, #C06C84 100%);
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(255, 107, 157, 0.4);
+            transition: all 0.3s ease;
+        }
+
+        .spin-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(255, 107, 157, 0.6);
+        }
+
+        .spin-button:active {
+            transform: translateY(0);
+        }
+
+        .spin-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* アニメーション用オーバーレイ */
+        .animation-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .animation-overlay.active {
+            display: flex;
+        }
+
+        .capsule-container {
+            position: relative;
+            width: 150px;
+            height: 150px;
+        }
+
+        .capsule {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+        }
+
+        .capsule.falling {
+            animation: capsuleFall 0.8s ease-in forwards;
+        }
+
+        .capsule.zooming {
+            animation: capsuleZoom 0.5s ease-out forwards;
+        }
+
+        .capsule-half {
+            position: absolute;
+            width: 120px;
+            height: 60px;
+            transition: all 0.4s ease;
+        }
+
+        .capsule-top {
+            top: 30px;
+            left: 15px;
+        }
+
+        .capsule-bottom {
+            top: 90px;
+            left: 15px;
+        }
+
+        .capsule.opening .capsule-top {
+            transform: translateY(-150px);
+            opacity: 0;
+        }
+
+        .capsule.opening .capsule-bottom {
+            transform: translateY(150px);
+            opacity: 0;
+        }
+
+        /* キャラクター結果モーダル */
+        .result-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+        }
+
+        .result-modal.active {
+            display: flex;
+        }
+
+        .result-content {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            text-align: center;
+            max-width: 400px;
+            width: 90%;
+            animation: resultAppear 0.5s ease-out;
+        }
+
+        .character-image {
+            width: 200px;
+            height: 200px;
+            object-fit: contain;
+            margin: 20px auto;
+            animation: characterBounce 0.6s ease-out;
+        }
+
+        .character-name {
+            font-size: 28px;
+            font-weight: bold;
+            color: #333;
+            margin: 20px 0;
+        }
+
+        .new-badge {
+            display: inline-block;
+            background: #FF6B9D;
+            color: white;
+            padding: 5px 15px;
+            border-radius: 15px;
+            font-size: 14px;
+            margin-bottom: 20px;
+        }
+
+        .close-button {
+            padding: 12px 30px;
+            font-size: 16px;
+            color: white;
+            background: #667eea;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .close-button:hover {
+            background: #764ba2;
+            transform: translateY(-2px);
+        }
+
+        /* コレクション画面 */
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .tab-button {
+            flex: 1;
+            padding: 12px;
+            font-size: 16px;
+            background: #f0f0f0;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .tab-button.active {
+            background: #667eea;
+            color: white;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .character-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .character-card {
+            aspect-ratio: 1;
+            border-radius: 15px;
+            overflow: hidden;
+            position: relative;
+            background: #f5f5f5;
+            cursor: pointer;
+            transition: transform 0.3s ease;
+        }
+
+        .character-card:hover {
+            transform: scale(1.05);
+        }
+
+        .character-card img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .character-card.locked {
+            opacity: 0.3;
+            filter: grayscale(100%);
+        }
+
+        .character-card .name {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 8px;
+            font-size: 14px;
+            text-align: center;
+        }
+
+        @keyframes capsuleFall {
+            0% {
+                transform: translateY(-200px);
+                opacity: 0;
+            }
+            100% {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        @keyframes capsuleZoom {
+            0% {
+                transform: scale(1);
+            }
+            100% {
+                transform: scale(1.8);
+            }
+        }
+
+        @keyframes resultAppear {
+            0% {
+                transform: scale(0.8);
+                opacity: 0;
+            }
+            100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        @keyframes characterBounce {
+            0%, 100% {
+                transform: translateY(0);
+            }
+            50% {
+                transform: translateY(-20px);
+            }
+        }
+
+        @media (max-width: 480px) {
+            .container {
+                padding: 20px;
+            }
+
+            .header h1 {
+                font-size: 24px;
+            }
+
+            .character-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>ガチャポンキャラクター</h1>
+            <div class="collection-badge">コレクション: <span id="collection-count">0/9</span></div>
+        </div>
+
+        <div class="tabs">
+            <button class="tab-button active" onclick="switchTab('gacha')">ガチャ</button>
+            <button class="tab-button" onclick="switchTab('collection')">コレクション</button>
+        </div>
+
+        <div id="gacha-tab" class="tab-content active">
+            <div class="gacha-machine">
+                <img src="https://s3.manus.im/prod-user-resources/user-file/2026-02-05/f0f7b3f7-e8f2-4c23-9c6a-f0c3d8a5e4b1/gachapon-machine-body.png" alt="ガチャマシン">
+            </div>
+            <button class="spin-button" onclick="spinGacha()">回す!</button>
+        </div>
+
+        <div id="collection-tab" class="tab-content">
+            <div class="character-grid" id="character-grid"></div>
+        </div>
+    </div>
+
+    <!-- アニメーションオーバーレイ -->
+    <div class="animation-overlay" id="animation-overlay">
+        <div class="capsule-container">
+            <div class="capsule" id="capsule">
+                <img class="capsule-half capsule-top" id="capsule-top" src="" alt="カプセル上">
+                <img class="capsule-half capsule-bottom" id="capsule-bottom" src="" alt="カプセル下">
+            </div>
+        </div>
+    </div>
+
+    <!-- 結果モーダル -->
+    <div class="result-modal" id="result-modal">
+        <div class="result-content">
+            <div id="new-badge" class="new-badge" style="display: none;">NEW!</div>
+            <img class="character-image" id="result-character-image" src="" alt="キャラクター">
+            <div class="character-name" id="result-character-name"></div>
+            <button class="close-button" onclick="closeResult()">閉じる</button>
+        </div>
+    </div>
+
+    <script>
+        const CHARACTERS = [
+            { id: 1, name: 'れい', image: 'https://s3.manus.im/prod-user-resources/user-file/2026-02-05/f0f7b3f7-e8f2-4c23-9c6a-f0c3d8a5e4b1/れい.png' },
+            { id: 2, name: 'たく', image: 'https://s3.manus.im/prod-user-resources/user-file/2026-02-05/f0f7b3f7-e8f2-4c23-9c6a-f0c3d8a5e4b1/たく.png' },
+            { id: 3, name: 'なつき', image: 'https://s3.manus.im/prod-user-resources/user-file/2026-02-05/f0f7b3f7-e8f2-4c23-9c6a-f0c3d8a5e4b1/なつき.png' },
+            { id: 4, name: 'こう', image: 'https://s3.manus.im/prod-user-resources/user-file/2026-02-05/f0f7b3f7-e8f2-4c23-9c6a-f0c3d8a5e4b1/こう.png' },
+            { id: 5, name: 'しょう', image: 'https://s3.manus.im/prod-user-resources/user-file/2026-02-05/f0f7b3f7-e8f2-4c23-9c6a-f0c3d8a5e4b1/しょう.png' },
+            { id: 6, name: 'たいが', image: 'https://s3.manus.im/prod-user-resources/user-file/2026-02-05/f0f7b3f7-e8f2-4c23-9c6a-f0c3d8a5e4b1/たいが.png' },
+            { id: 7, name: 'まさや', image: 'https://s3.manus.im/prod-user-resources/user-file/2026-02-05/f0f7b3f7-e8f2-4c23-9c6a-f0c3d8a5e4b1/まさや.png' },
+            { id: 8, name: 'つばさ', image: 'https://s3.manus.im/prod-user-resources/user-file/2026-02-05/f0f7b3f7-e8f2-4c23-9c6a-f0c3d8a5e4b1/つばさ.png' },
+            { id: 9, name: 'おと', image: 'https://s3.manus.im/prod-user-resources/user-file/2026-02-05/f0f7b3f7-e8f2-4c23-9c6a-f0c3d8a5e4b1/おと.png' }
+        ];
+
+        const CAPSULE_COLORS = [
+            {
+                top: 'https://s3.manus.im/prod-user-resources/user-file/2026-02-06/a1b2c3d4-e5f6-7890-abcd-ef1234567890/capsule-top-pink.png',
+                bottom: 'https://s3.manus.im/prod-user-resources/user-file/2026-02-06/a1b2c3d4-e5f6-7890-abcd-ef1234567890/capsule-bottom-yellow.png'
+            },
+            {
+                top: 'https://s3.manus.im/prod-user-resources/user-file/2026-02-06/a1b2c3d4-e5f6-7890-abcd-ef1234567890/capsule-top-blue.png',
+                bottom: 'https://s3.manus.im/prod-user-resources/user-file/2026-02-06/a1b2c3d4-e5f6-7890-abcd-ef1234567890/capsule-bottom-white.png'
+            },
+            {
+                top: 'https://s3.manus.im/prod-user-resources/user-file/2026-02-06/a1b2c3d4-e5f6-7890-abcd-ef1234567890/capsule-top-green.png',
+                bottom: 'https://s3.manus.im/prod-user-resources/user-file/2026-02-06/a1b2c3d4-e5f6-7890-abcd-ef1234567890/capsule-bottom-yellow.png'
+            }
+        ];
+
+        let collection = new Set();
+
+        // LocalStorageから読み込み
+        function loadCollection() {
+            const saved = localStorage.getItem('gachaCollection');
+            if (saved) {
+                collection = new Set(JSON.parse(saved));
+            }
+            updateCollectionCount();
+            renderCollection();
+        }
+
+        // LocalStorageに保存
+        function saveCollection() {
+            localStorage.setItem('gachaCollection', JSON.stringify([...collection]));
+            updateCollectionCount();
+        }
+
+        // コレクション数更新
+        function updateCollectionCount() {
+            document.getElementById('collection-count').textContent = `${collection.size}/9`;
+        }
+
+        // タブ切り替え
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            
+            if (tab === 'gacha') {
+                document.querySelector('.tab-button:first-child').classList.add('active');
+                document.getElementById('gacha-tab').classList.add('active');
+            } else {
+                document.querySelector('.tab-button:last-child').classList.add('active');
+                document.getElementById('collection-tab').classList.add('active');
+                renderCollection();
+            }
+        }
+
+        // コレクション表示
+        function renderCollection() {
+            const grid = document.getElementById('character-grid');
+            grid.innerHTML = '';
+            
+            CHARACTERS.forEach(char => {
+                const card = document.createElement('div');
+                card.className = `character-card ${collection.has(char.id) ? '' : 'locked'}`;
+                
+                if (collection.has(char.id)) {
+                    card.innerHTML = `
+                        <img src="${char.image}" alt="${char.name}">
+                        <div class="name">${char.name}</div>
+                    `;
+                } else {
+                    card.innerHTML = `<div class="name">???</div>`;
+                }
+                
+                grid.appendChild(card);
+            });
+        }
+
+        // ガチャを回す
+        async function spinGacha() {
+            const button = document.querySelector('.spin-button');
+            button.disabled = true;
+
+            // ランダムにキャラクターを選択
+            const character = CHARACTERS[Math.floor(Math.random() * CHARACTERS.length)];
+            const isNew = !collection.has(character.id);
+            
+            // コレクションに追加
+            collection.add(character.id);
+            saveCollection();
+
+            // ランダムにカプセル色を選択
+            const capsuleColor = CAPSULE_COLORS[Math.floor(Math.random() * CAPSULE_COLORS.length)];
+            
+            // カプセル画像を設定
+            document.getElementById('capsule-top').src = capsuleColor.top;
+            document.getElementById('capsule-bottom').src = capsuleColor.bottom;
+
+            // アニメーション開始
+            const overlay = document.getElementById('animation-overlay');
+            const capsule = document.getElementById('capsule');
+            
+            overlay.classList.add('active');
+            
+            // 1. カプセル落下
+            capsule.classList.add('falling');
+            await sleep(800);
+            
+            // 2. ズームイン
+            capsule.classList.remove('falling');
+            capsule.classList.add('zooming');
+            await sleep(500);
+            
+            // 3. カプセル開封
+            capsule.classList.add('opening');
+            await sleep(600);
+            
+            // 4. オーバーレイを閉じる
+            overlay.classList.remove('active');
+            capsule.classList.remove('falling', 'zooming', 'opening');
+            
+            // 5. 結果表示
+            showResult(character, isNew);
+            
+            button.disabled = false;
+        }
+
+        // 結果表示
+        function showResult(character, isNew) {
+            document.getElementById('result-character-image').src = character.image;
+            document.getElementById('result-character-name').textContent = character.name;
+            document.getElementById('new-badge').style.display = isNew ? 'inline-block' : 'none';
+            document.getElementById('result-modal').classList.add('active');
+        }
+
+        // 結果を閉じる
+        function closeResult() {
+            document.getElementById('result-modal').classList.remove('active');
+        }
+
+        // スリープ関数
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        // 初期化
+        loadCollection();
+    </script>
+</body>
+</html>
